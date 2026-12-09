@@ -1,4 +1,4 @@
-import { initPageAnimations, initHeroAnimation, animateImageHover } from '../animations.js';
+import { initPageAnimations, initHeroAnimation, animateImageHover, refreshScrollTrigger } from '../animations.js';
 import { t } from '../i18n/index.js';
 import { getSettings, getPageSettings } from '../api/settings.js';
 import { getNews, getFeatured } from '../api/news.js';
@@ -30,7 +30,9 @@ export function homePage() {
     'home.categories.break.desc', 'home.categories.cabin.desc',
   ];
 
-  const defaultWhyImages = ['/research.jpg', '/manufacture.jpg', '/assembly.jpg', '/QA.jpg'];
+  // ?v=2 = cache-bust: these were re-exported at a smaller size; the version tag
+  // forces a fresh CDN cache key so the old 45MP copies are never served.
+  const defaultWhyImages = ['/research.jpg?v=2', '/manufacture.jpg?v=2', '/assembly.jpg?v=2', '/QA.jpg?v=2'];
   const defaultWhyIcons = [
     `<svg class="w-8 h-8 text-brand-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>`,
     `<svg class="w-8 h-8 text-brand-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
@@ -48,17 +50,21 @@ export function homePage() {
 
   const html = `
     <!-- Hero Section -->
-    <section class="relative pt-16 sm:pt-20 lg:pt-24 sm:max-h-[45vh] xl:min-h-[85vh] 2xl:min-h-[85vh] flex items-center justify-center md:justify-start overflow-hidden">
+    <section class="home-hero-section relative pt-16 sm:pt-20 lg:pt-24 min-h-[50vh] md:min-h-[55vh] xl:min-h-[75vh] 2xl:min-h-[85vh] 4xl:min-h-[150vh] flex items-center justify-center md:justify-start overflow-hidden pb-8 sm:pb-10 lg:pb-14 xl:pb-16">
       <div class="absolute inset-0">
-        <img id="home-hero-img" src="/banner-home.png"
-             alt="Heavy duty truck"
-             class=" w-full h-full object-cover" />
+        <picture>
+          <source media="(min-width: 3841px)" srcset="/banner-home-5120×2153.png" />
+          <source media="(min-width: 2561px)" srcset="/banner-home-3840×1615.png" />
+          <img id="home-hero-img" src="/banner-home.png"
+               alt="Heavy duty truck" decoding="async" fetchpriority="high"
+               class="home-hero-background-image w-full h-full object-cover sm:object-fill 4xl:object-cover " />
+        </picture>
       </div>
 
-      <div class="hero-content relative z-10 w-full px-4 py-3 sm:px-8 lg:w-auto lg:max-w-4xl lg:py-20 lg:px-20 xl:px-10 2xl:px-28">
+      <div class="hero-content relative z-10 w-full px-4 py-3 sm:px-8 lg:w-auto lg:max-w-4xl lg:py-12 xl:py-16 lg:px-20 xl:px-10 2xl:px-28">
         <div class="hero-headline-block lg:max-w-none">
           <div class="hero-badge inline-flex items-center gap-1.5 lg:gap-2 bg-black/50 lg:bg-brand-gold/10 border border-brand-gold/30
-                      rounded-full px-2.5 py-1 lg:px-4 lg:py-2 mb-3 lg:mb-8">
+                      rounded-full px-2.5 py-1 lg:px-4 lg:py-2 mb-3 lg:mb-4 xl:mb-6">
             <span class="hero-badge-dot w-1.5 h-1.5 lg:w-2 lg:h-2 rounded-full bg-brand-gold animate-pulse"></span>
             <span class="hero-badge-text text-brand-gold text-sm sm:text-base font-medium" id="home-hero-badge">${t('home.hero.badge')}</span>
           </div>
@@ -123,7 +129,7 @@ export function homePage() {
           </div>
           <div class="reveal-right relative">
             <div class="img-hover-zoom rounded-2xl overflow-hidden">
-              <img id="home-about-img" src="/R&D-2.webp"
+              <img id="home-about-img" src="/R&D-2.webp?v=2" loading="lazy" decoding="async"
                    alt="Createk warehouse" class="w-full h-[250px] sm:h-[350px] lg:h-[500px] object-cover" />
             </div>
           </div>
@@ -167,7 +173,7 @@ export function homePage() {
           ${[0,1,2,3].map(i => `
             <a href="${defaultCategoryHrefs[i]}" class="card-hover group block cursor-pointer">
               <div class="relative h-44 overflow-hidden img-hover-zoom">
-                <img src="${defaultCategoryImages[i]}" alt="${t(defaultCategoryTitleKeys[i])}"
+                <img src="${defaultCategoryImages[i]}" alt="${t(defaultCategoryTitleKeys[i])}" loading="lazy" decoding="async"
                      class="w-full h-full object-cover transition-transform duration-500" />
                 <div class="absolute top-3 left-3 w-10 h-10 rounded-lg bg-brand-gold/20 backdrop-blur-sm
                             flex items-center justify-center text-brand-gold
@@ -210,7 +216,7 @@ export function homePage() {
         <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6" data-stagger id="home-why-grid">
           ${[0,1,2,3].map(i => `
             <div class="why-card relative overflow-hidden rounded-2xl group hover:border-brand-gold/30 transition-all border border-white/10 min-h-[280px]">
-              <img src="${defaultWhyImages[i]}" alt="" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+              <img src="${defaultWhyImages[i]}" alt="" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
               <div class="absolute inset-0 bg-brand-black/75 group-hover:bg-brand-black/65 transition-colors duration-500"></div>
               <div class="relative z-10 p-6 text-center h-full flex flex-col items-center justify-start gap-4">
                 <div class="w-16 h-16 rounded-2xl bg-brand-gold/10 backdrop-blur-sm flex items-center justify-center shrink-0
@@ -288,7 +294,13 @@ export function homePage() {
         // Hero
         const h = pg.hero;
         if (h) {
-          if (h.image) { const el = document.getElementById('home-hero-img'); if (el) el.src = h.image; }
+          if (h.image) {
+            const el = document.getElementById('home-hero-img');
+            if (el) {
+              el.closest('picture')?.querySelectorAll('source').forEach((s) => s.remove());
+              el.src = h.image;
+            }
+          }
           if (h.badge) { const el = document.getElementById('home-hero-badge'); if (el) el.textContent = h.badge; }
           if (h.heading1) { const el = document.getElementById('home-hero-h1'); if (el) el.textContent = h.heading1; }
           if (h.heading2) { const el = document.getElementById('home-hero-h2'); if (el) el.textContent = h.heading2; }
@@ -355,7 +367,7 @@ export function homePage() {
           }
           if (cta.button) { const btn = document.getElementById('home-cta-btn'); if (btn) btn.textContent = cta.button; }
         }
-      });
+      }).finally(refreshScrollTrigger);
 
       // Stats from CMS
       getSettings().then(settings => {
@@ -376,7 +388,7 @@ export function homePage() {
         featuredContainer.innerHTML = `
           <a href="/news/${f.slug}" class="news-featured-card group card-hover block cursor-pointer overflow-hidden rounded-2xl w-full">
             <div class="relative h-full min-h-[280px]">
-              <img src="${f.imageFull || f.image || '/news/featured/featured-article-banner.png'}" alt="${f.title}"
+              <img src="${f.imageFull || f.image || '/news/featured/featured-article-banner.png'}" alt="${f.title}" loading="lazy" decoding="async"
                    class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
               <div class="absolute inset-x-0 bottom-0 flex flex-col justify-end p-6 sm:p-8 bg-brand-gold">
                 <span class="bg-black text-brand-gold text-xs font-medium uppercase tracking-wider px-3 py-1 rounded-full self-start mb-2">${f.categories?.[0]?.name || t('news.featured.badge')}</span>
@@ -395,7 +407,7 @@ export function homePage() {
             </div>
           </a>
         `;
-      });
+      }).finally(refreshScrollTrigger);
 
       // Recent articles for the sidebar list
       getNews(1, 3).then(data => {
@@ -424,7 +436,7 @@ export function homePage() {
             </div>
           </a>
         `).join('');
-      });
+      }).finally(refreshScrollTrigger);
     },
   };
 }

@@ -1,21 +1,86 @@
+# =====================================================================
+#  Createk — web-root .htaccess
+#  Vite single-page app at the web root; WordPress CMS lives under /cms/
+#
+#  Fixes the "Expected a JavaScript module script but got text/html"
+#  error by (a) forcing correct MIME types, (b) never caching the HTML
+#  shell in place of a hashed asset, and (c) only falling back to
+#  index.html for paths that are NOT real files/directories.
+#
+#  NOTE: if this file ever triggers a 500 error, the usual culprit is the
+#  "Options -MultiViews" line below — delete just that line and retry.
+# =====================================================================
+
+# Stop Apache content-negotiation from mis-resolving extensionless routes
+Options -MultiViews
+
+# ---------------------------------------------------------------------
+# 1. MIME types — ensure modules are served as JavaScript, not HTML
+# ---------------------------------------------------------------------
+<IfModule mod_mime.c>
+  AddType text/javascript   .js .mjs
+  AddType text/css          .css
+  AddType application/json  .json .webmanifest
+  AddType image/webp        .webp
+  AddType image/svg+xml     .svg
+  AddType font/woff2        .woff2
+  AddType font/woff         .woff
+</IfModule>
+
+# ---------------------------------------------------------------------
+# 2. Compression
+# ---------------------------------------------------------------------
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css \
+        text/javascript application/javascript application/json \
+        image/svg+xml application/xml
+</IfModule>
+
+# ---------------------------------------------------------------------
+# 3. Caching
+#    /assets/*            -> hashed filenames, cache forever (immutable)
+#    images/fonts in root -> 1 day (so updated images still propagate)
+#    *.html               -> always revalidate so new deploys appear
+# ---------------------------------------------------------------------
+<IfModule mod_headers.c>
+  <If "%{REQUEST_URI} =~ m#^/assets/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  <ElseIf "%{REQUEST_URI} =~ m#\.(png|jpe?g|gif|webp|svg|ico|woff2?)$#">
+    Header set Cache-Control "public, max-age=86400"
+  </ElseIf>
+
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>
+
+# ---------------------------------------------------------------------
+# 4. Routing (SPA fallback)
+# ---------------------------------------------------------------------
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
 
-  # SPA routes that conflict with real directories (e.g. public/products/, public/news/)
-  RewriteRule ^products/?$ /index.html [L]
+  # Leave the WordPress install completely alone — /cms/ has its own rules
+  RewriteRule ^cms/ - [L]
+
+  # SPA routes that collide with real build folders (public/products, public/news)
+  RewriteRule ^products/?$          /index.html [L]
   RewriteRule ^products/children/?$ /index.html [L]
-  RewriteRule ^products/detail/?$ /index.html [L]
-  RewriteRule ^news/?$ /index.html [L]
+  RewriteRule ^products/detail/?$   /index.html [L]
+  RewriteRule ^news/?$              /index.html [L]
 
-  # All other client-side routes
-  RewriteRule ^about/?$ /index.html [L]
-  RewriteRule ^contact/?$ /index.html [L]
-  RewriteRule ^privacy/?$ /index.html [L]
-  RewriteRule ^terms/?$ /index.html [L]
+  # Serve any file or directory that actually exists (JS, CSS, images, …)
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
 
-  # Static files under /products/* and /news/* still served normally; only exact paths above rewrite
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule . /index.html [L]
+  # A missing build asset must 404 — NEVER fall back to the HTML shell.
+  # (Serving index.html under a .js URL is what let the CDN cache HTML as
+  #  JavaScript and black-screen the whole site.)
+  RewriteRule ^assets/ - [L]
+
+  # Everything else is a client-side route -> hand back the SPA shell
+  RewriteRule ^ /index.html [L]
 </IfModule>

@@ -3,6 +3,18 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
+// Debounced ScrollTrigger refresh — coalesces the many layout shifts that happen
+// as images decode and async content is injected into a single recalculation per frame.
+let refreshPending = false;
+export function refreshScrollTrigger() {
+  if (refreshPending) return;
+  refreshPending = true;
+  requestAnimationFrame(() => {
+    refreshPending = false;
+    ScrollTrigger.refresh();
+  });
+}
+
 export function initPageAnimations({ fast = false } = {}) {
   // Kill previous ScrollTriggers for clean page transitions
   ScrollTrigger.getAll().forEach(st => st.kill());
@@ -144,6 +156,15 @@ export function initPageAnimations({ fast = false } = {}) {
 
   // Refresh ScrollTrigger after content loaded
   ScrollTrigger.refresh();
+
+  // Images and fonts decode asynchronously and shift the layout downward after the
+  // triggers above were measured. Recompute trigger positions as each image settles
+  // so reveals fire at the right scroll offset instead of jumping/glitching.
+  document.querySelectorAll('#page-content img').forEach(img => {
+    if (img.complete) return;
+    img.addEventListener('load', refreshScrollTrigger, { once: true });
+    img.addEventListener('error', refreshScrollTrigger, { once: true });
+  });
 }
 
 export function initHeroAnimation() {
